@@ -353,14 +353,51 @@
             }
         }
         
-        window.onload = function() {
-        
+        window.onload = async function() {
+
+        // Oprava viditeľnosti navigačných tlačidiel na Androide 8.x.
+        (async function () {
+            try {
+                if (
+                    window.Capacitor &&
+                    Capacitor.getPlatform() === "android" &&
+                    /\bAndroid 8\./i.test(navigator.userAgent)
+                ) {
+                    await Capacitor.Plugins.SystemBars.setStyle({
+                        style: "DARK",
+                        bar: "NavigationBar"
+                    });
+                }
+            } catch (error) {
+                console.warn('Nepodarilo sa nastaviť navigačnú lištu.', error);
+            }
+        })();
+                
         prepareBarcodeScanner();
         
-            let APP_VERSION = '1.1.2(codus-ukony)';
-            if (isIOS) APP_VERSION = '1.1.2(codus-ukony)-ios';
-            
-            document.getElementById('appVersion').textContent = 'v. '+APP_VERSION.split('(')[0].trim();
+            let nativeVersion = '';
+            let versionTimeout;
+            try {
+                const appInfo = await Promise.race([
+                    Capacitor.Plugins.App.getInfo(),
+                    new Promise(function (resolve, reject) {
+                        versionTimeout = setTimeout(function () {
+                            reject(new Error('App.getInfo() neodpovedalo do 2 sekúnd.'));
+                        }, 2000);
+                    })
+                ]);
+                nativeVersion = appInfo.version || '';
+            } catch (error) {
+                console.warn('Nepodarilo sa načítať verziu aplikácie.', error);
+            } finally {
+                clearTimeout(versionTimeout);
+            }
+            const APP_VERSION = nativeVersion
+                ? nativeVersion + '(codus-ukony)' + (isIOS ? '-ios' : '')
+                : '';
+
+            document.getElementById('appVersion').textContent =
+                nativeVersion ? 'v. ' + nativeVersion : '';
 
             $.ajaxSetup({
               data: {
